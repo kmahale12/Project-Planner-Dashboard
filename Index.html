@@ -1,0 +1,1324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>Chandola 5MW Project Dashboard</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --primary: #1e40af;
+            --primary-dark: #1e3a8a;
+            --secondary: #0f172a;
+            --accent: #3b82f6;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --info: #06b6d4;
+            --bg-main: #f8fafc;
+            --bg-card: #ffffff;
+            --text-primary: #0f172a;
+            --text-secondary: #64748b;
+            --border: #e2e8f0;
+            --shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1);
+            --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1);
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: var(--bg-main);
+            color: var(--text-primary);
+            line-height: 1.6;
+        }
+
+        .dashboard {
+            min-height: 100vh;
+            padding: 2rem;
+            max-width: 1600px;
+            margin: 0 auto;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%);
+            padding: 2.5rem;
+            border-radius: 16px;
+            color: white;
+            margin-bottom: 2rem;
+            box-shadow: var(--shadow-lg);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .header::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            right: -10%;
+            width: 500px;
+            height: 500px;
+            background: radial-gradient(circle, rgba(255, 255, 255, 0.1) 0%, transparent 70%);
+            border-radius: 50%;
+        }
+
+        .header-content {
+            position: relative;
+            z-index: 1;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            font-weight: 800;
+            margin-bottom: 0.5rem;
+            letter-spacing: -0.02em;
+        }
+
+        .header p {
+            font-size: 1.1rem;
+            opacity: 0.95;
+            font-weight: 500;
+        }
+
+        .project-info {
+            display: flex;
+            gap: 2rem;
+            margin-top: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .project-info-item {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .project-info-item strong {
+            opacity: 0.8;
+        }
+
+        /* Data Source Section */
+        .data-source-config {
+            background: var(--bg-card);
+            padding: 1.5rem;
+            border-radius: 12px;
+            margin-bottom: 2rem;
+            box-shadow: var(--shadow);
+            border: 1px solid var(--border);
+        }
+
+        .data-source-config h3 {
+            font-size: 1.1rem;
+            font-weight: 700;
+            margin-bottom: 1rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .status-indicator {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: var(--danger);
+            animation: pulse 2s infinite;
+        }
+
+        .status-indicator.connected {
+            background: var(--success);
+            animation: none;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .data-source-controls {
+            display: flex;
+            gap: 1rem;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .data-source-controls input[type="text"] {
+            flex: 1;
+            min-width: 300px;
+            padding: 0.75rem 1rem;
+            border: 2px solid var(--border);
+            border-radius: 8px;
+            font-size: 0.95rem;
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        .data-source-controls input[type="text"]:focus {
+            outline: none;
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+        }
+
+        .btn {
+            padding: 0.75rem 1.5rem;
+            border: none;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-family: inherit;
+            font-size: 0.95rem;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .btn-primary {
+            background: var(--primary);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: var(--primary-dark);
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-lg);
+        }
+
+        .btn-success {
+            background: var(--success);
+            color: white;
+        }
+
+        .btn-success:hover {
+            background: #059669;
+            transform: translateY(-2px);
+        }
+
+        .btn-secondary {
+            background: var(--border);
+            color: var(--text-primary);
+        }
+
+        .btn-secondary:hover {
+            background: #cbd5e1;
+        }
+
+        .last-updated {
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            margin-top: 0.75rem;
+        }
+
+        /* KPI Cards */
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+
+        .kpi-card {
+            background: var(--bg-card);
+            padding: 1.75rem;
+            border-radius: 12px;
+            box-shadow: var(--shadow);
+            border: 1px solid var(--border);
+            position: relative;
+            overflow: hidden;
+            transition: all 0.3s;
+        }
+
+        .kpi-card:hover {
+            transform: translateY(-4px);
+            box-shadow: var(--shadow-lg);
+        }
+
+        .kpi-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 4px;
+            height: 100%;
+        }
+
+        .kpi-card.primary::before { background: var(--primary); }
+        .kpi-card.success::before { background: var(--success); }
+        .kpi-card.warning::before { background: var(--warning); }
+        .kpi-card.danger::before { background: var(--danger); }
+        .kpi-card.info::before { background: var(--info); }
+
+        .kpi-label {
+            font-size: 0.875rem;
+            font-weight: 600;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            margin-bottom: 0.5rem;
+        }
+
+        .kpi-value {
+            font-size: 2.5rem;
+            font-weight: 800;
+            color: var(--text-primary);
+            margin-bottom: 0.25rem;
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        .kpi-subtitle {
+            font-size: 0.875rem;
+            color: var(--text-secondary);
+            font-weight: 500;
+        }
+
+        .progress-bar {
+            height: 10px;
+            background: var(--border);
+            border-radius: 5px;
+            overflow: hidden;
+            margin-top: 0.75rem;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--success) 0%, #34d399 100%);
+            border-radius: 5px;
+            transition: width 0.5s ease;
+        }
+
+        .progress-fill.warning {
+            background: linear-gradient(90deg, var(--warning) 0%, #fbbf24 100%);
+        }
+
+        .progress-fill.danger {
+            background: linear-gradient(90deg, var(--danger) 0%, #f87171 100%);
+        }
+
+        /* Charts Section */
+        .charts-section {
+            margin-bottom: 2rem;
+        }
+
+        .charts-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(450px, 1fr));
+            gap: 1.5rem;
+        }
+
+        .chart-card {
+            background: var(--bg-card);
+            padding: 1.75rem;
+            border-radius: 12px;
+            box-shadow: var(--shadow);
+            border: 1px solid var(--border);
+        }
+
+        .chart-card h3 {
+            font-size: 1.25rem;
+            font-weight: 700;
+            margin-bottom: 1.5rem;
+            color: var(--text-primary);
+        }
+
+        .chart-canvas {
+            max-height: 300px;
+        }
+
+        /* Timeline View */
+        .timeline-section {
+            background: var(--bg-card);
+            border-radius: 12px;
+            box-shadow: var(--shadow);
+            border: 1px solid var(--border);
+            overflow: hidden;
+            margin-bottom: 2rem;
+        }
+
+        .timeline-header {
+            padding: 1.5rem;
+            border-bottom: 2px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .timeline-header h3 {
+            font-size: 1.25rem;
+            font-weight: 700;
+        }
+
+        .timeline-filters {
+            display: flex;
+            gap: 0.5rem;
+        }
+
+        .timeline-body {
+            padding: 1.5rem;
+            overflow-x: auto;
+        }
+
+        .activity-item {
+            background: var(--bg-main);
+            padding: 1rem;
+            border-radius: 8px;
+            margin-bottom: 1rem;
+            border-left: 4px solid var(--primary);
+            transition: all 0.2s;
+        }
+
+        .activity-item:hover {
+            background: #e2e8f0;
+            transform: translateX(4px);
+        }
+
+        .activity-item.completed {
+            border-left-color: var(--success);
+        }
+
+        .activity-item.in-progress {
+            border-left-color: var(--warning);
+        }
+
+        .activity-item.pending {
+            border-left-color: var(--danger);
+        }
+
+        .activity-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 0.5rem;
+        }
+
+        .activity-title {
+            font-weight: 600;
+            color: var(--text-primary);
+            flex: 1;
+        }
+
+        .activity-number {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            background: white;
+            padding: 0.25rem 0.5rem;
+            border-radius: 4px;
+        }
+
+        .activity-details {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 0.75rem;
+            font-size: 0.875rem;
+            color: var(--text-secondary);
+        }
+
+        .activity-detail {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .activity-detail-label {
+            font-weight: 600;
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            margin-bottom: 0.25rem;
+        }
+
+        .status-badge {
+            display: inline-block;
+            padding: 0.35rem 0.75rem;
+            border-radius: 6px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .status-badge.completed {
+            background: rgba(16, 185, 129, 0.1);
+            color: var(--success);
+        }
+
+        .status-badge.in-progress {
+            background: rgba(245, 158, 11, 0.1);
+            color: var(--warning);
+        }
+
+        .status-badge.pending {
+            background: rgba(239, 68, 68, 0.1);
+            color: var(--danger);
+        }
+
+        .status-badge.not-started {
+            background: rgba(100, 116, 139, 0.1);
+            color: var(--text-secondary);
+        }
+
+        /* Table Section */
+        .table-container {
+            background: var(--bg-card);
+            border-radius: 12px;
+            box-shadow: var(--shadow);
+            border: 1px solid var(--border);
+            overflow: hidden;
+        }
+
+        .table-header {
+            padding: 1.5rem;
+            border-bottom: 2px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+
+        .table-header h3 {
+            font-size: 1.25rem;
+            font-weight: 700;
+        }
+
+        .table-controls {
+            display: flex;
+            gap: 1rem;
+            align-items: center;
+        }
+
+        .search-box input {
+            padding: 0.5rem 1rem;
+            border: 2px solid var(--border);
+            border-radius: 8px;
+            font-size: 0.9rem;
+            width: 300px;
+        }
+
+        .table-wrapper {
+            overflow-x: auto;
+            max-height: 600px;
+            overflow-y: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.9rem;
+        }
+
+        thead {
+            background: var(--bg-main);
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+
+        th {
+            padding: 1rem;
+            text-align: left;
+            font-weight: 700;
+            color: var(--text-primary);
+            text-transform: uppercase;
+            font-size: 0.75rem;
+            letter-spacing: 0.05em;
+            border-bottom: 2px solid var(--border);
+        }
+
+        td {
+            padding: 1rem;
+            border-bottom: 1px solid var(--border);
+            color: var(--text-primary);
+        }
+
+        tbody tr {
+            transition: background 0.2s;
+        }
+
+        tbody tr:hover {
+            background: rgba(59, 130, 246, 0.05);
+        }
+
+        .error-message {
+            background: rgba(239, 68, 68, 0.1);
+            border: 2px solid var(--danger);
+            color: var(--danger);
+            padding: 1rem;
+            border-radius: 8px;
+            margin-bottom: 1rem;
+            font-weight: 500;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 3rem;
+            color: var(--text-secondary);
+            font-size: 1.1rem;
+        }
+
+        .loading::after {
+            content: '...';
+            animation: dots 1.5s infinite;
+        }
+
+        @keyframes dots {
+            0%, 20% { content: '.'; }
+            40% { content: '..'; }
+            60%, 100% { content: '...'; }
+        }
+
+        @media (max-width: 768px) {
+            .dashboard {
+                padding: 1rem;
+            }
+
+            .header h1 {
+                font-size: 1.75rem;
+            }
+
+            .kpi-grid,
+            .charts-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .search-box input {
+                width: 100%;
+            }
+
+            .data-source-controls {
+                flex-direction: column;
+            }
+
+            .data-source-controls input[type="text"] {
+                width: 100%;
+            }
+        }
+
+        .help-text {
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            margin-top: 1rem;
+            padding: 1rem;
+            background: rgba(59, 130, 246, 0.05);
+            border-radius: 8px;
+            border-left: 3px solid var(--accent);
+        }
+
+        .help-text strong {
+            color: var(--text-primary);
+            display: block;
+            margin-bottom: 0.5rem;
+        }
+
+        .help-text code {
+            background: rgba(0, 0, 0, 0.05);
+            padding: 0.2rem 0.4rem;
+            border-radius: 4px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.8rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="dashboard">
+        <!-- Header -->
+        <div class="header">
+            <div class="header-content">
+                <h1>🏗️ Chandola 5MW Project Dashboard</h1>
+                <p>Real-time Project Progress Monitoring & Analytics</p>
+                <div class="project-info">
+                    <div class="project-info-item">
+                        <strong>Project:</strong> 5MW Solar Installation
+                    </div>
+                    <div class="project-info-item">
+                        <strong>Location:</strong> Chandola
+                    </div>
+                    <div class="project-info-item">
+                        <strong>Status:</strong> In Progress
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Data Source Configuration -->
+        <div class="data-source-config">
+            <h3>
+                <span class="status-indicator" id="connectionStatus"></span>
+                Data Source Configuration
+            </h3>
+            <div class="data-source-controls">
+                <input
+                    type="text"
+                    id="dataSourceUrl"
+                    placeholder="Paste your Google Sheets published CSV URL here..."
+                    value="">
+                <button class="btn btn-success" onclick="connectToDataSource()">
+                    🔌 Connect & Load
+                </button>
+                <button class="btn btn-primary" onclick="refreshData()">
+                    🔄 Refresh Data
+                </button>
+            </div>
+            <div class="help-text">
+                <strong>📋 How to connect your Google Sheet:</strong>
+                <ol style="margin-top: 0.5rem; margin-left: 1.5rem;">
+                    <li>Open your Google Sheet with project data</li>
+                    <li>Go to <strong>File → Share → Publish to web</strong></li>
+                    <li>Select the specific sheet and choose <code>Comma-separated values (.csv)</code></li>
+                    <li>Click <strong>Publish</strong> and copy the generated URL</li>
+                    <li>Paste the URL in the box above and click "Connect & Load"</li>
+                    <li>Your dashboard will auto-update when you refresh the page</li>
+                </ol>
+                <div style="margin-top: 0.75rem;">
+                    <strong>💡 Example URL format:</strong>
+                    <br><code>https://docs.google.com/spreadsheets/d/e/2PACX-xxxxx/pub?output=csv</code>
+                </div>
+            </div>
+            <div class="last-updated" id="lastUpdated"></div>
+        </div>
+
+        <div id="errorContainer"></div>
+
+        <!-- KPI Cards -->
+        <div class="kpi-grid" id="kpiGrid">
+            <div class="loading">Configure data source above to load project metrics</div>
+        </div>
+
+        <!-- Charts Section -->
+        <div class="charts-section">
+            <div class="charts-grid">
+                <div class="chart-card">
+                    <h3>📊 Overall Progress</h3>
+                    <canvas id="progressChart" class="chart-canvas"></canvas>
+                </div>
+                <div class="chart-card">
+                    <h3>⏱️ Timeline Status</h3>
+                    <canvas id="statusChart" class="chart-canvas"></canvas>
+                </div>
+                <div class="chart-card">
+                    <h3>📈 Activity Completion Rate</h3>
+                    <canvas id="completionChart" class="chart-canvas"></canvas>
+                </div>
+                <div class="chart-card">
+                    <h3>🎯 Duration vs Actual</h3>
+                    <canvas id="durationChart" class="chart-canvas"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Timeline Section -->
+        <div class="timeline-section">
+            <div class="timeline-header">
+                <h3>📅 Project Timeline</h3>
+                <div class="timeline-filters">
+                    <select id="statusFilter" class="btn btn-secondary" onchange="applyFilters()">
+                        <option value="">All Activities</option>
+                        <option value="completed">Completed</option>
+                        <option value="in-progress">In Progress</option>
+                        <option value="pending">Pending</option>
+                        <option value="not-started">Not Started</option>
+                    </select>
+                </div>
+            </div>
+            <div class="timeline-body" id="timelineBody">
+                <div class="loading">Loading timeline...</div>
+            </div>
+        </div>
+
+        <!-- Detailed Table -->
+        <div class="table-container">
+            <div class="table-header">
+                <h3>📋 Detailed Activity List</h3>
+                <div class="table-controls">
+                    <div class="search-box">
+                        <input type="text" id="searchBox" placeholder="Search activities..." onkeyup="searchTable()">
+                    </div>
+                    <button class="btn btn-secondary" onclick="exportToCSV()">📥 Export CSV</button>
+                </div>
+            </div>
+            <div class="table-wrapper">
+                <table id="activityTable">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Activity</th>
+                            <th>Plan Start</th>
+                            <th>Plan Finish</th>
+                            <th>Plan Duration</th>
+                            <th>Actual Start</th>
+                            <th>Actual Duration</th>
+                            <th>Progress</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tableBody">
+                        <tr><td colspan="9" style="text-align: center; padding: 2rem;">Configure data source to load activities...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let projectData = [];
+        let filteredData = [];
+        let charts = {};
+        let dataSourceUrl = '';
+
+        // Load saved data source URL from localStorage
+        window.addEventListener('DOMContentLoaded', () => {
+            const savedUrl = localStorage.getItem('projectDataSourceUrl');
+            if (savedUrl) {
+                document.getElementById('dataSourceUrl').value = savedUrl;
+                connectToDataSource();
+            }
+        });
+
+        async function connectToDataSource() {
+            const url = document.getElementById('dataSourceUrl').value.trim();
+
+            if (!url) {
+                showError('Please enter a data source URL');
+                return;
+            }
+
+            if (!url.includes('docs.google.com')) {
+                showError('Please use a valid Google Sheets publish URL');
+                return;
+            }
+
+            dataSourceUrl = url;
+            localStorage.setItem('projectDataSourceUrl', url);
+
+            await loadData();
+        }
+
+        async function refreshData() {
+            if (!dataSourceUrl) {
+                showError('No data source configured. Please connect to a data source first.');
+                return;
+            }
+            await loadData();
+        }
+
+        async function loadData() {
+            try {
+                clearError();
+                showLoading('Loading project data from Google Sheets...');
+
+                // Use CORS proxy to avoid CORS issues
+                const proxyUrl = 'https://api.allorigins.win/raw?url=';
+                const url = proxyUrl + encodeURIComponent(dataSourceUrl);
+
+                const response = await fetch(url);
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+
+                const csvText = await response.text();
+
+                Papa.parse(csvText, {
+                    header: true,
+                    skipEmptyLines: true,
+                    complete: function(results) {
+                        try {
+                            projectData = processData(results.data);
+
+                            if (projectData.length === 0) {
+                                throw new Error('No valid data rows found. Check your column headers.');
+                            }
+
+                            filteredData = [...projectData];
+
+                            updateConnectionStatus(true);
+                            updateDashboard();
+                            updateLastUpdated();
+
+                            console.log(`✅ Successfully loaded ${projectData.length} activities`);
+                        } catch (error) {
+                            showError(`Data processing error: ${error.message}`);
+                            updateConnectionStatus(false);
+                        }
+                    },
+                    error: function(error) {
+                        showError(`CSV parsing error: ${error.message}`);
+                        updateConnectionStatus(false);
+                    }
+                });
+
+            } catch (error) {
+                console.error('Error loading data:', error);
+                showError(`Failed to load data: ${error.message}`);
+                updateConnectionStatus(false);
+            }
+        }
+
+        function processData(rawData) {
+            const processed = [];
+
+            for (const row of rawData) {
+                // Get activity name - it's in column B (ACTIVITY)
+                const activity = row['ACTIVITY'] || row['Activity'] || '';
+                
+                // Skip empty rows or header rows
+                if (!activity || activity.trim() === '' || activity === 'ACTIVITY') continue;
+
+                // Try to get the ID from the first column
+                const id = row[''] || row['Sr. No.'] || row['ID'] || '';
+                
+                const processedRow = {
+                    'ID': id,
+                    'Activity': activity,
+                    'Plan Start': row['PLAN START'] || row['Plan Start'] || '',
+                    'Plan Finish': row['PLAN FINISH'] || row['Plan Finish'] || '',
+                    'Plan Duration': row['PLAN DURATION'] || row['Plan Duration'] || '0',
+                    'Actual Start': row['ACTUAL START'] || row['Actual Start'] || '',
+                    'Actual Duration': row['ACTUAL DURATION'] || row['Actual Duration'] || '0',
+                    'Percent Complete': row['PERCENT COMPLETE'] || row['Percent Complete'] || '0'
+                };
+
+                processed.push(processedRow);
+            }
+
+            return processed;
+        }
+
+        function parseNumber(value) {
+            if (value === null || value === undefined || value === '') return 0;
+            const cleaned = value.toString().replace(/[^\d.-]/g, '');
+            return parseFloat(cleaned) || 0;
+        }
+
+        function formatDate(dateStr) {
+            if (!dateStr || dateStr === '-') return 'Not Set';
+            try {
+                const date = new Date(dateStr);
+                if (isNaN(date.getTime())) return dateStr;
+                return date.toLocaleDateString('en-IN', { 
+                    year: 'numeric', 
+                    month: 'short', 
+                    day: 'numeric' 
+                });
+            } catch (e) {
+                return dateStr;
+            }
+        }
+
+        function getActivityStatus(row) {
+            const percent = parseNumber(row['Percent Complete']);
+            
+            if (percent === 0 && !row['Actual Start']) return 'not-started';
+            if (percent === 0 && row['Actual Start']) return 'pending';
+            if (percent > 0 && percent < 100) return 'in-progress';
+            if (percent >= 100) return 'completed';
+            
+            return 'not-started';
+        }
+
+        function showError(message) {
+            const container = document.getElementById('errorContainer');
+            container.innerHTML = `<div class="error-message">⚠️ ${message}</div>`;
+        }
+
+        function clearError() {
+            document.getElementById('errorContainer').innerHTML = '';
+        }
+
+        function showLoading(message) {
+            document.getElementById('kpiGrid').innerHTML = `<div class="loading">${message}</div>`;
+        }
+
+        function updateConnectionStatus(connected) {
+            const indicator = document.getElementById('connectionStatus');
+            if (connected) {
+                indicator.classList.add('connected');
+            } else {
+                indicator.classList.remove('connected');
+            }
+        }
+
+        function updateLastUpdated() {
+            const now = new Date();
+            const formatted = now.toLocaleString('en-IN', {
+                dateStyle: 'medium',
+                timeStyle: 'short'
+            });
+            document.getElementById('lastUpdated').textContent = `✅ Last updated: ${formatted}`;
+        }
+
+        function updateDashboard() {
+            updateKPIs();
+            updateTimeline();
+            updateTable();
+            updateCharts();
+        }
+
+        function updateKPIs() {
+            const totalActivities = filteredData.length;
+            const completedActivities = filteredData.filter(row => getActivityStatus(row) === 'completed').length;
+            const inProgressActivities = filteredData.filter(row => getActivityStatus(row) === 'in-progress').length;
+            const pendingActivities = filteredData.filter(row => getActivityStatus(row) === 'pending' || getActivityStatus(row) === 'not-started').length;
+            
+            const avgCompletion = totalActivities > 0
+                ? filteredData.reduce((sum, row) => sum + parseNumber(row['Percent Complete']), 0) / totalActivities
+                : 0;
+
+            const totalPlannedDuration = filteredData.reduce((sum, row) => sum + parseNumber(row['Plan Duration']), 0);
+            const totalActualDuration = filteredData.reduce((sum, row) => sum + parseNumber(row['Actual Duration']), 0);
+
+            const onSchedule = filteredData.filter(row => {
+                const planned = parseNumber(row['Plan Duration']);
+                const actual = parseNumber(row['Actual Duration']);
+                return actual <= planned || actual === 0;
+            }).length;
+
+            let progressClass = 'success';
+            if (avgCompletion < 50) progressClass = 'danger';
+            else if (avgCompletion < 75) progressClass = 'warning';
+
+            const kpiHTML = `
+                <div class="kpi-card primary">
+                    <div class="kpi-label">Total Activities</div>
+                    <div class="kpi-value">${totalActivities}</div>
+                    <div class="kpi-subtitle">Project milestones</div>
+                </div>
+                <div class="kpi-card success">
+                    <div class="kpi-label">Completed</div>
+                    <div class="kpi-value">${completedActivities}</div>
+                    <div class="kpi-subtitle">${totalActivities > 0 ? ((completedActivities/totalActivities)*100).toFixed(1) : 0}% of total</div>
+                </div>
+                <div class="kpi-card warning">
+                    <div class="kpi-label">In Progress</div>
+                    <div class="kpi-value">${inProgressActivities}</div>
+                    <div class="kpi-subtitle">Active work items</div>
+                </div>
+                <div class="kpi-card danger">
+                    <div class="kpi-label">Pending</div>
+                    <div class="kpi-value">${pendingActivities}</div>
+                    <div class="kpi-subtitle">Yet to start</div>
+                </div>
+                <div class="kpi-card info">
+                    <div class="kpi-label">Overall Progress</div>
+                    <div class="kpi-value">${avgCompletion.toFixed(1)}%</div>
+                    <div class="progress-bar">
+                        <div class="progress-fill ${progressClass}" style="width: ${avgCompletion}%"></div>
+                    </div>
+                </div>
+                <div class="kpi-card primary">
+                    <div class="kpi-label">On Schedule</div>
+                    <div class="kpi-value">${onSchedule}</div>
+                    <div class="kpi-subtitle">${totalActivities > 0 ? ((onSchedule/totalActivities)*100).toFixed(1) : 0}% within timeline</div>
+                </div>
+                <div class="kpi-card info">
+                    <div class="kpi-label">Planned Duration</div>
+                    <div class="kpi-value">${totalPlannedDuration}</div>
+                    <div class="kpi-subtitle">Total days planned</div>
+                </div>
+                <div class="kpi-card ${totalActualDuration > totalPlannedDuration ? 'warning' : 'success'}">
+                    <div class="kpi-label">Actual Duration</div>
+                    <div class="kpi-value">${totalActualDuration}</div>
+                    <div class="kpi-subtitle">Total days used</div>
+                </div>
+            `;
+
+            document.getElementById('kpiGrid').innerHTML = kpiHTML;
+        }
+
+        function updateTimeline() {
+            const tbody = document.getElementById('timelineBody');
+            
+            if (!filteredData || filteredData.length === 0) {
+                tbody.innerHTML = '<div style="text-align:center; padding:2rem; color: var(--text-secondary);">No activities found</div>';
+                return;
+            }
+
+            const activities = filteredData.map(row => {
+                const status = getActivityStatus(row);
+                const percent = parseNumber(row['Percent Complete']);
+                
+                let statusText = 'Not Started';
+                if (status === 'completed') statusText = 'Completed';
+                else if (status === 'in-progress') statusText = 'In Progress';
+                else if (status === 'pending') statusText = 'Pending';
+
+                return `
+                    <div class="activity-item ${status}">
+                        <div class="activity-header">
+                            <div class="activity-title">${escapeHtml(row['Activity'])}</div>
+                            <span class="activity-number">${escapeHtml(row['ID'])}</span>
+                        </div>
+                        <div class="activity-details">
+                            <div class="activity-detail">
+                                <span class="activity-detail-label">Plan Start</span>
+                                <span>${formatDate(row['Plan Start'])}</span>
+                            </div>
+                            <div class="activity-detail">
+                                <span class="activity-detail-label">Plan Finish</span>
+                                <span>${formatDate(row['Plan Finish'])}</span>
+                            </div>
+                            <div class="activity-detail">
+                                <span class="activity-detail-label">Actual Start</span>
+                                <span>${formatDate(row['Actual Start'])}</span>
+                            </div>
+                            <div class="activity-detail">
+                                <span class="activity-detail-label">Duration</span>
+                                <span>${parseNumber(row['Plan Duration'])} days (Planned) / ${parseNumber(row['Actual Duration'])} days (Actual)</span>
+                            </div>
+                            <div class="activity-detail">
+                                <span class="activity-detail-label">Status</span>
+                                <span class="status-badge ${status}">${statusText}</span>
+                            </div>
+                            <div class="activity-detail">
+                                <span class="activity-detail-label">Progress</span>
+                                <div class="progress-bar">
+                                    <div class="progress-fill ${percent < 50 ? 'danger' : percent < 100 ? 'warning' : ''}" style="width: ${percent}%"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+
+            tbody.innerHTML = activities.join('');
+        }
+
+        function updateTable() {
+            const tbody = document.getElementById('tableBody');
+            
+            if (!filteredData || filteredData.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="9" style="text-align:center; padding:2rem;">No records found</td></tr>';
+                return;
+            }
+
+            const rows = filteredData.map(row => {
+                const status = getActivityStatus(row);
+                const percent = parseNumber(row['Percent Complete']);
+                
+                let statusText = 'Not Started';
+                if (status === 'completed') statusText = 'Completed';
+                else if (status === 'in-progress') statusText = 'In Progress';
+                else if (status === 'pending') statusText = 'Pending';
+
+                return `
+                    <tr>
+                        <td>${escapeHtml(row['ID'])}</td>
+                        <td>${escapeHtml(row['Activity'])}</td>
+                        <td>${formatDate(row['Plan Start'])}</td>
+                        <td>${formatDate(row['Plan Finish'])}</td>
+                        <td>${parseNumber(row['Plan Duration'])} days</td>
+                        <td>${formatDate(row['Actual Start'])}</td>
+                        <td>${parseNumber(row['Actual Duration'])} days</td>
+                        <td>
+                            <div style="display: flex; align-items: center; gap: 0.5rem;">
+                                <span>${percent.toFixed(0)}%</span>
+                                <div class="progress-bar" style="flex: 1; margin: 0;">
+                                    <div class="progress-fill ${percent < 50 ? 'danger' : percent < 100 ? 'warning' : ''}" style="width: ${percent}%"></div>
+                                </div>
+                            </div>
+                        </td>
+                        <td><span class="status-badge ${status}">${statusText}</span></td>
+                    </tr>
+                `;
+            });
+
+            tbody.innerHTML = rows.join('');
+        }
+
+        function updateCharts() {
+            // Destroy previous charts
+            Object.keys(charts).forEach(k => {
+                try { charts[k]?.destroy(); } catch (e) {}
+            });
+            charts = {};
+
+            // Progress Chart (Gauge-like)
+            const avgCompletion = filteredData.length > 0
+                ? filteredData.reduce((sum, row) => sum + parseNumber(row['Percent Complete']), 0) / filteredData.length
+                : 0;
+
+            const ctxProgress = document.getElementById('progressChart').getContext('2d');
+            charts.progressChart = new Chart(ctxProgress, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Completed', 'Remaining'],
+                    datasets: [{
+                        data: [avgCompletion, 100 - avgCompletion],
+                        backgroundColor: ['#10b981', '#e2e8f0'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    circumference: 180,
+                    rotation: 270,
+                    cutout: '75%',
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return context.label + ': ' + context.parsed.toFixed(1) + '%';
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+
+            // Status Distribution
+            const statusCounts = {
+                'Completed': filteredData.filter(r => getActivityStatus(r) === 'completed').length,
+                'In Progress': filteredData.filter(r => getActivityStatus(r) === 'in-progress').length,
+                'Pending': filteredData.filter(r => getActivityStatus(r) === 'pending').length,
+                'Not Started': filteredData.filter(r => getActivityStatus(r) === 'not-started').length
+            };
+
+            const ctxStatus = document.getElementById('statusChart').getContext('2d');
+            charts.statusChart = new Chart(ctxStatus, {
+                type: 'doughnut',
+                data: {
+                    labels: Object.keys(statusCounts),
+                    datasets: [{
+                        data: Object.values(statusCounts),
+                        backgroundColor: ['#10b981', '#f59e0b', '#ef4444', '#64748b'],
+                        hoverOffset: 6
+                    }]
+                },
+                options: {
+                    plugins: {
+                        legend: { position: 'bottom' }
+                    }
+                }
+            });
+
+            // Completion Rate Distribution
+            const bins = { '0%': 0, '1-50%': 0, '51-99%': 0, '100%': 0 };
+            filteredData.forEach(r => {
+                const p = parseNumber(r['Percent Complete']);
+                if (p === 0) bins['0%']++;
+                else if (p > 0 && p <= 50) bins['1-50%']++;
+                else if (p > 50 && p < 100) bins['51-99%']++;
+                else if (p >= 100) bins['100%']++;
+            });
+
+            const ctxCompletion = document.getElementById('completionChart').getContext('2d');
+            charts.completionChart = new Chart(ctxCompletion, {
+                type: 'bar',
+                data: {
+                    labels: Object.keys(bins),
+                    datasets: [{
+                        label: 'Activities',
+                        data: Object.values(bins),
+                        backgroundColor: ['#ef4444', '#f59e0b', '#3b82f6', '#10b981']
+                    }]
+                },
+                options: {
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: { beginAtZero: true, ticks: { stepSize: 1 } }
+                    }
+                }
+            });
+
+            // Duration Comparison (Top 10 activities)
+            const topActivities = filteredData
+                .filter(r => parseNumber(r['Plan Duration']) > 0)
+                .sort((a, b) => parseNumber(b['Plan Duration']) - parseNumber(a['Plan Duration']))
+                .slice(0, 10);
+
+            const activityLabels = topActivities.map(r => (r['Activity'] || '').substring(0, 30) + '...');
+            const plannedDurations = topActivities.map(r => parseNumber(r['Plan Duration']));
+            const actualDurations = topActivities.map(r => parseNumber(r['Actual Duration']));
+
+            const ctxDuration = document.getElementById('durationChart').getContext('2d');
+            charts.durationChart = new Chart(ctxDuration, {
+                type: 'bar',
+                data: {
+                    labels: activityLabels,
+                    datasets: [
+                        {
+                            label: 'Planned Duration',
+                            data: plannedDurations,
+                            backgroundColor: '#3b82f6'
+                        },
+                        {
+                            label: 'Actual Duration',
+                            data: actualDurations,
+                            backgroundColor: '#10b981'
+                        }
+                    ]
+                },
+                options: {
+                    indexAxis: 'y',
+                    plugins: {
+                        legend: { position: 'top' }
+                    },
+                    scales: {
+                        x: { beginAtZero: true }
+                    }
+                }
+            });
+        }
+
+        function applyFilters() {
+            const statusFilter = document.getElementById('statusFilter').value;
+
+            if (!statusFilter) {
+                filteredData = [...projectData];
+            } else {
+                filteredData = projectData.filter(row => getActivityStatus(row) === statusFilter);
+            }
+
+            updateDashboard();
+        }
+
+        function searchTable() {
+            const query = document.getElementById('searchBox').value.toLowerCase().trim();
+
+            if (!query) {
+                filteredData = [...projectData];
+            } else {
+                filteredData = projectData.filter(row => {
+                    return Object.values(row).some(val => 
+                        (val || '').toString().toLowerCase().includes(query)
+                    );
+                });
+            }
+
+            updateDashboard();
+        }
+
+        function exportToCSV() {
+            if (!filteredData || filteredData.length === 0) {
+                showError('No data to export');
+                return;
+            }
+
+            const keys = Object.keys(filteredData[0]);
+            const rows = [keys.join(',')].concat(
+                filteredData.map(r => keys.map(k => `"${(r[k] || '').toString().replace(/"/g, '""')}"`).join(','))
+            );
+            const csv = rows.join('\n');
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'chandola-project-data.csv';
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        function escapeHtml(text) {
+            if (text === null || text === undefined) return '';
+            return text.toString()
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+    </script>
+</body>
+</html>
